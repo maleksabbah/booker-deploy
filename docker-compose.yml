@@ -1,0 +1,75 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: booker
+      POSTGRES_USER: booker
+      POSTGRES_PASSWORD: booker
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrations:
+    build:
+      context: ../booker/booker
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/booker
+      DB_USER: booker
+      DB_PASSWORD: booker
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  owner-service:
+    build:
+      context: ../owner-service/owner-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/booker
+      SPRING_DATASOURCE_USERNAME: booker
+      SPRING_DATASOURCE_PASSWORD: booker
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      JWT_SECRET: dev-shared-secret-please-change-at-least-32-characters-long
+    ports:
+      - "8082:8082"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
+  user-service:
+    build:
+      context: ../user-service/user-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/booker
+      SPRING_DATASOURCE_USERNAME: booker
+      SPRING_DATASOURCE_PASSWORD: booker
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      JWT_SECRET: dev-shared-secret-please-change-at-least-32-characters-long
+    ports:
+      - "8081:8081"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
+  worker-service:
+    build:
+      context: ../worker-service/worker-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/booker
+      SPRING_DATASOURCE_USERNAME: booker
+      SPRING_DATASOURCE_PASSWORD: booker
+    ports:
+      - "8084:8084"
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
